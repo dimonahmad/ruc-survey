@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RUC — Секретный опрос</title>
+<style>
+  :root{
+    --paper:#F4F1EA; --panel:#FFFFFF; --ink:#16243F; --ink2:#46506A; --muted:#8A93A8;
+    --line:#E7E3DA; --red:#E5484D; --amber:#F2A516; --green:#19A463; --blue:#2B6CB0;
+    --accent:#2B6CB0;
+    --r:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:#DDD9CF;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center}
+  .app{width:100%;max-width:440px;min-height:100vh;background:var(--paper);position:relative;overflow:hidden;display:flex;flex-direction:column}
+
+  /* ── PROGRESS ── */
+  .prog-wrap{padding:14px 20px 0;display:flex;gap:5px;flex-shrink:0}
+  .prog-step{flex:1;height:3px;border-radius:2px;background:var(--line);transition:background .4s}
+  .prog-step.done{background:var(--accent)}
+  .prog-step.active{background:var(--accent);opacity:.5}
+
+  /* ── TOP BAR ── */
+  .top{padding:12px 20px 6px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+  .brand svg{display:block}
+  .q-label{font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+  /* ── SCREENS ── */
+  .screens{flex:1;position:relative;overflow:hidden}
+  .screen{position:absolute;inset:0;padding:0 20px 32px;overflow-y:auto;display:flex;flex-direction:column;
+    transition:transform .35s cubic-bezier(.4,0,.2,1), opacity .35s;will-change:transform,opacity}
+  .screen.hidden-right{transform:translateX(100%);opacity:0;pointer-events:none}
+  .screen.hidden-left{transform:translateX(-100%);opacity:0;pointer-events:none}
+  .screen.active{transform:translateX(0);opacity:1}
+
+  /* ── INTRO ── */
+  .intro-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:20px 0 10px}
+  .intro-logo svg{display:block}
+  .intro-title{font-size:26px;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+  .intro-sub{font-size:14.5px;color:var(--ink2);max-width:280px;line-height:1.5}
+  .intro-badge{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:12px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;letter-spacing:.06em}
+
+  /* ── BUTTONS ── */
+  .btn{width:100%;padding:16px;border:none;border-radius:var(--r);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;transition:transform .12s,opacity .12s;display:flex;align-items:center;justify-content:center;gap:8px}
+  .btn:active{transform:scale(.96)}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-secondary{background:var(--panel);border:1.5px solid var(--line);color:var(--ink)}
+  .btn-sm{width:auto;padding:11px 22px;font-size:14px;border-radius:11px}
+  .gap{height:12px}
+
+  /* ── PERSON SELECT ── */
+  .person-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;align-content:start;padding:8px 0}
+  .person-card{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:22px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;transition:border-color .2s,transform .15s,box-shadow .2s}
+  .person-card:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(0,0,0,.1)}
+  .person-card:active{transform:scale(.96)}
+  .avatar{width:80px;height:80px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:800;color:#fff;position:relative;overflow:visible}
+  .person-card .nm{font-size:18px;font-weight:800;color:var(--ink)}
+  .person-card .role{font-size:11.5px;color:var(--muted);text-align:center}
+
+  /* ── VERIFY ── */
+  .q-title{font-size:22px;font-weight:800;letter-spacing:-.01em;margin:20px 0 6px;line-height:1.2}
+  .q-sub{font-size:14px;color:var(--ink2);margin-bottom:20px}
+  .options{display:flex;flex-direction:column;gap:10px}
+  .opt{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:16px 18px;cursor:pointer;font-size:15px;font-weight:600;color:var(--ink);transition:border-color .2s,background .2s,transform .12s;display:flex;align-items:center;gap:12px}
+  .opt:active{transform:scale(.97)}
+  .opt:hover{border-color:var(--accent)}
+  .opt .bullet{width:28px;height:28px;border-radius:50%;background:#EEF1F7;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--ink2);flex-shrink:0;transition:background .2s,color .2s}
+  .opt.correct{border-color:var(--green);background:#EAF6EF}
+  .opt.correct .bullet{background:var(--green);color:#fff}
+  .opt.wrong{border-color:var(--red);background:#FCEDED}
+  .opt.wrong .bullet{background:var(--red);color:#fff}
+
+  /* result overlay */
+  .result-box{border-radius:20px;padding:28px 22px;text-align:center;margin:8px 0}
+  .result-box.ok{background:#EAF6EF;border:2px solid var(--green)}
+  .result-box.fail{background:#FCEDED;border:2px solid var(--red)}
+  .result-box .ico{font-size:52px;line-height:1;margin-bottom:10px}
+  .result-box .rt{font-size:20px;font-weight:800;margin-bottom:6px}
+  .result-box .rd{font-size:13.5px;color:var(--ink2)}
+  .result-box.ok .rt{color:var(--green)}.result-box.fail .rt{color:var(--red)}
+  @keyframes popIn{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+  .pop{animation:popIn .4s cubic-bezier(.17,.67,.35,1.4) both}
+
+  /* ── BUDGET ── */
+  .budget-wrap{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px 18px;margin:14px 0}
+  .budget-label{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;font-family:ui-monospace,Menlo,monospace}
+  .budget-inp{display:flex;align-items:center;gap:10px;border:2px solid var(--line);border-radius:12px;padding:14px 16px;transition:border-color .2s}
+  .budget-inp:focus-within{border-color:var(--accent)}
+  .budget-inp .cur{font-size:22px;font-weight:800;color:var(--muted)}
+  .budget-inp input{flex:1;border:none;outline:none;font-family:inherit;font-size:26px;font-weight:800;color:var(--ink);background:transparent;width:100%;min-width:0}
+  .budget-inp .per{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
+  .budget-hints{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .hint-btn{background:#F0EDE5;border:1.5px solid var(--line);border-radius:10px;padding:9px 4px;text-align:center;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer;transition:background .15s,border-color .15s}
+  .hint-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  /* ── FEATURES ── */
+  .feat-grid{display:flex;flex-direction:column;gap:9px;padding:6px 0}
+  .feat-card{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:14px;display:flex;align-items:flex-start;gap:12px;cursor:pointer;transition:border-color .18s,background .18s,transform .1s}
+  .feat-card:active{transform:scale(.98)}
+  .feat-card.sel{border-color:var(--accent);background:#EEF4FF}
+  .feat-ico{width:40px;height:40px;border-radius:11px;background:#F0EDE5;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;transition:background .18s}
+  .feat-card.sel .feat-ico{background:var(--accent)}
+  .feat-body{flex:1;min-width:0}
+  .feat-title{font-size:14px;font-weight:700;color:var(--ink)}
+  .feat-desc{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4}
+  .feat-chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:transparent;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;transition:background .18s,border-color .18s}
+  .feat-card.sel .feat-chk{background:var(--accent);border-color:var(--accent)}
+  .feat-chk svg{width:12px;height:12px;stroke:#fff;stroke-width:2.5;fill:none;opacity:0;transition:opacity .15s}
+  .feat-card.sel .feat-chk svg{opacity:1}
+  .feat-counter{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--accent);font-weight:700}
+
+  /* ── DONE ── */
+  .done-hero{background:var(--ink);border-radius:20px;padding:26px 22px;color:#fff;text-align:center;margin:14px 0}
+  .done-hero .lights{display:flex;gap:10px;justify-content:center;margin-bottom:16px}
+  .done-hero .dot{width:18px;height:18px;border-radius:50%;animation:dp 2s ease-in-out infinite}
+  .done-hero .dg{background:var(--green);animation-delay:0s}
+  .done-hero .da{background:var(--amber);animation-delay:.3s}
+  .done-hero .dr{background:var(--red);animation-delay:.6s}
+  @keyframes dp{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+  .done-hero h2{font-size:22px;font-weight:800;margin-bottom:6px}
+  .done-hero p{font-size:13.5px;color:#C7D2E6}
+  .done-road{background:var(--amber);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+  .done-road p{font-size:14px;font-weight:700;color:var(--ink);line-height:1.4}
+  .results-box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:12px}
+  .results-box .rh{font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  .result-row{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink2);display:flex;gap:8px;align-items:flex-start}
+  .result-row:last-child{border-bottom:none}
+  .result-row .k{font-weight:700;color:var(--ink);flex-shrink:0;min-width:96px}
+  .result-row .v{flex:1}
+  .tag-list{display:flex;flex-wrap:wrap;gap:5px}
+  .tag-f{background:#EEF1F7;border-radius:6px;padding:3px 8px;font-size:11px;color:var(--ink2);font-weight:600}
+  .copy-btn{width:100%;padding:13px;background:#EEF4FF;border:1.5px solid var(--accent);border-radius:12px;font-family:inherit;font-size:13px;font-weight:700;color:var(--accent);cursor:pointer;margin-bottom:8px;transition:background .15s}
+  .copy-btn:hover{background:var(--accent);color:#fff}
+  .dl-btn{width:100%;padding:13px;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;font-family:inherit;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer;transition:background .15s}
+  .dl-btn:hover{background:#F0EDE5}
+  .sec-title{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:18px 0 4px}
+  .sec-sub{font-size:13.5px;color:var(--ink2);margin-bottom:18px;line-height:1.5}
+  .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 22px;font-size:13px;font-weight:600;z-index:100;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- PROGRESS -->
+  <div class="prog-wrap" id="progWrap">
+    <div class="prog-step active" id="p0"></div>
+    <div class="prog-step" id="p1"></div>
+    <div class="prog-step" id="p2"></div>
+    <div class="prog-step" id="p3"></div>
+    <div class="prog-step" id="p4"></div>
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="top">
+    <div class="brand">
+      <svg viewBox="0 0 72 24" width="56" height="18" aria-label="светофор">
+        <circle cx="12" cy="12" r="10" fill="#19A463"/>
+        <circle cx="36" cy="12" r="10" fill="#F2A516"/>
+        <circle cx="60" cy="12" r="10" fill="#E5484D"/>
+      </svg>
+    </div>
+    <div class="q-label" id="topLabel">Секретный опрос</div>
+  </div>
+
+  <div class="screens">
+
+    <!-- ── ЭКРАН 0: INTRO ── -->
+    <div class="screen active" id="s-intro">
+      <div class="intro-center">
+        <div class="intro-logo">
+          <svg viewBox="0 0 96 96" width="80" height="80">
+            <rect x="2" y="2" width="92" height="92" rx="22" fill="#16243F"/>
+            <circle cx="48" cy="28" r="11" fill="#E5484D"/>
+            <circle cx="48" cy="48" r="11" fill="#F2A516"/>
+            <circle cx="48" cy="68" r="11" fill="#19A463"/>
+          </svg>
+        </div>
+        <div class="intro-title">Секретный опрос</div>
+        <div class="intro-sub">Это займёт 3 минуты. Ваши ответы помогут сделать продукт, которым вы реально захотите пользоваться.</div>
+        <div class="intro-badge">КОНФИДЕНЦИАЛЬНО · 2026</div>
+      </div>
+      <button class="btn btn-primary" onclick="go(1)">Начать →</button>
+    </div>
+
+    <!-- ── ЭКРАН 1: ВЫБОР ── -->
+    <div class="screen hidden-right" id="s-select">
+      <div class="sec-title">Кто вы?</div>
+      <div class="sec-sub">Выберите своё имя. Вопросы персональные.</div>
+      <div class="person-grid">
+        <div class="person-card" onclick="selectPerson('misha')">
+          <div class="avatar" style="background:linear-gradient(145deg,#2B6CB0,#1A4A8A)">М</div>
+          <div class="nm">Миша</div>
+        </div>
+        <div class="person-card" onclick="selectPerson('nikita')">
+          <div class="avatar" style="background:linear-gradient(145deg,#19A463,#0F7A47)">Н</div>
+          <div class="nm">Никита</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ЭКРАН 2: ПРОВЕРКА ── -->
+    <div class="screen hidden-right" id="s-verify">
+      <div class="q-badge" id="secBadge" style="display:inline-flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:12px;color:var(--ink2);margin:14px 0 4px;width:fit-content">
+        <span>🔐</span><span style="font-weight:700">Проверка безопасности</span>
+      </div>
+      <div class="q-title" id="verifyQ"></div>
+      <div class="q-sub" id="verifySub">Только правильный ответ открывает доступ. Или нет 🤷</div>
+      <div class="options" id="verifyOpts"></div>
+      <div id="verifyResult" style="display:none"></div>
+      <div style="height:14px"></div>
+      <button class="btn btn-primary" id="verifyNext" style="display:none" onclick="go(3)">Продолжить →</button>
+    </div>
+
+    <!-- ── ЭКРАН 3: БЮДЖЕТ ── -->
+    <div class="screen hidden-right" id="s-budget">
+      <div class="sec-title" style="margin-top:16px">Вопрос про деньги</div>
+      <div class="sec-sub">Сколько ваша компания готова тратить на продукты систематизации в месяц?</div>
+      <div class="budget-wrap">
+        <div class="budget-label">Сумма в месяц</div>
+        <div class="budget-inp">
+          <span class="cur">₽</span>
+          <input type="number" id="budgetInp" placeholder="0" min="0" oninput="checkBudget()">
+          <span class="per">/ мес</span>
+        </div>
+        <div class="budget-hints">
+          <div class="hint-btn" onclick="setBudget(5000)">5 000</div>
+          <div class="hint-btn" onclick="setBudget(15000)">15 000</div>
+          <div class="hint-btn" onclick="setBudget(30000)">30 000</div>
+          <div class="hint-btn" onclick="setBudget(50000)">50 000</div>
+          <div class="hint-btn" onclick="setBudget(100000)">100 000</div>
+          <div class="hint-btn" onclick="setBudget(0)" style="font-size:11px">Не знаю</div>
+        </div>
+      </div>
+      <div style="background:#FDF4E2;border:1.5px solid var(--amber);border-radius:14px;padding:13px 15px;font-size:12.5px;color:var(--ink2);margin-bottom:18px">
+        💡 Для сравнения: одна предотвращённая просрочка или штраф обычно стоит в 10–100× больше месячной подписки.
+      </div>
+      <button class="btn btn-primary" id="budgetNext" onclick="go(4)" style="opacity:.5;pointer-events:none">Далее →</button>
+    </div>
+
+    <!-- ── ЭКРАН 4: ФУНКЦИИ ── -->
+    <div class="screen hidden-right" id="s-features">
+      <div class="sec-title" style="margin-top:14px">За что готовы платить?</div>
+      <div class="sec-sub">Отметьте всё, что считаете нужным. Это и формирует продукт.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="feat-counter" id="featCount">Выбрано: 0</div>
+        <button onclick="selectAll()" style="border:none;background:none;font-size:12px;color:var(--accent);font-weight:700;cursor:pointer;font-family:inherit">Выбрать все</button>
+      </div>
+      <div class="feat-grid" id="featGrid"></div>
+      <div class="gap"></div>
+      <button class="btn btn-primary" id="featNext" onclick="go(5)" style="opacity:.5;pointer-events:none">Завершить →</button>
+      <div class="gap"></div>
+    </div>
+
+    <!-- ── ЭКРАН 5: ГОТОВО ── -->
+    <div class="screen hidden-right" id="s-done">
+      <div class="done-hero">
+        <div class="lights"><span class="dot dg"></span><span class="dot da"></span><span class="dot dr"></span></div>
+        <h2 id="doneName">Спасибо!</h2>
+        <p>Ответы получены и сохранены. Продукт разрабатывается для того, чтобы утро руководителя начиналось не с тревоги, а с зелёного светофора.</p>
+      </div>
+      <div class="done-road">
+        <p>🚗 Счастливой дороги! Не употребляйте наркотики и не пейте <u>за рулём</u>. Жизнь хороша — береги её.</p>
+      </div>
+      <div class="results-box">
+        <div class="rh">Ваши ответы (для передачи)</div>
+        <div id="resultRows"></div>
+      </div>
+      <button class="btn btn-primary" onclick="sendResults()" style="font-size:17px;padding:18px;margin-top:4px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2 15 22l-4-9-9-4z"/></svg>
+        Отправить ответ
+      </button>
+      <div style="height:20px"></div>
+    </div>
+
+  </div><!-- /screens -->
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════
+   НАСТРОЙКА: впишите ваш email для получения ответов
+   ══════════════════════════════════════════════ */
+const SURVEY_EMAIL = 'ruc.by.ahm@gmail.com';
+
+/* перемешать массив (Fisher-Yates) */
+function shuffle(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+let FEATS_SHUFFLED=[];
+const PERSONS = {
+  misha:{
+    name:'Миша', color:'#2B6CB0',
+    verifyQ:'Что уронил Олег?',
+    opts:['Мост','Плиту','Страну'],
+    correct:1,
+    wrongMsg:{0:'Мост? Это Крымский что ли? 🌉 Смело, но нет...',2:'Масштабно мыслишь, другой Олег... 🤔'},
+    okMsg:'Плита! Конечно плита 😂 Доступ открыт, Миша!'
+  },
+  nikita:{
+    name:'Никита', color:'#19A463',
+    verifyQ:'О каком проекте спасения ты думаешь последние годы?',
+    opts:['Семьи','Баня тестя','Озера Байкал'],
+    correct:1,
+    wrongMsg:{0:'Семья — это святое ❤️ Но не правильный ответ...',2:'Голубое золото России 🏞 Красиво, но нет...'},
+    okMsg:'Баня тестя! Легендарный проект 🏚 Никита, ты прошёл!'
+  }
+};
+
+const FEATURES=[
+  {id:'radar',ico:'🎯',title:'ИИ-радар рисков',desc:'Система сама предупреждает о срывах сроков, штрафах и налогах — до того, как стало поздно'},
+  {id:'upload',ico:'📂',title:'Умная загрузка пачкой',desc:'Скинул 20 файлов — система распознала и разложила по папкам объектов автоматически'},
+  {id:'completeness',ico:'✅',title:'Проверка комплектности',desc:'Показывает каких документов не хватает по каждому объекту. Нет акта за июнь? Напомним'},
+  {id:'finance',ico:'📊',title:'Финансовая аналитика',desc:'Контракт → освоено → выплачено по каждому объекту. Все цифры в одном месте'},
+  {id:'taxes',ico:'🏦',title:'Налоговый календарь',desc:'Предупреждает за 10 дней до платежа, считает риск пеней при просрочке'},
+  {id:'schedule',ico:'📅',title:'График с контрольными точками',desc:'Плановые даты объектов — краснеют при срыве. Вся стройка на одном экране'},
+  {id:'roles',ico:'👥',title:'Роли и доступы',desc:'Каждый видит только своё: юрист — договоры, прораб — график, бухгалтер — акты'},
+  {id:'mobile',ico:'📱',title:'Мобильное приложение',desc:'Работает на iPhone и Android как нативное, не просто сайт'},
+  {id:'1c',ico:'🔗',title:'Интеграция с 1С',desc:'Платежи и акты синхронизируются автоматически — нет двойного ввода'},
+  {id:'yadisk',ico:'☁️',title:'Интеграция с Яндекс.Диском',desc:'Подключает существующие папки — не нужно переносить архив вручную'},
+  {id:'report',ico:'📈',title:'Отчёт для руководителя',desc:'Одна страница: все объекты, риски, деньги — читается за 30 секунд'},
+  {id:'photo',ico:'📸',title:'Фото-фиксация с объекта',desc:'Прораб фотографирует — снимок привязывается к задаче, видно всем'},
+  {id:'sub',ico:'🤝',title:'Контроль субподрядчиков',desc:'Документы, сроки и платежи по каждому субподряду в одном месте'},
+  {id:'push',ico:'🔔',title:'Push-уведомления',desc:'Сразу на телефон когда что-то загорается красным — не нужно заходить в систему'},
+  {id:'ai_contract',ico:'🧠',title:'Анализ договоров ИИ',desc:'Вытаскивает ключевые даты, суммы и штрафные условия из загруженного договора'},
+];
+
+const S={person:null,verifyAnswer:null,verifyPassed:false,budget:'',features:[]};
+let curScreen=0;
+
+function selectPerson(p){
+  S.person=p;
+  const P=PERSONS[p];
+  document.documentElement.style.setProperty('--accent',P.color);
+  // заполнить вопрос
+  document.getElementById('verifyQ').textContent=P.verifyQ;
+  const opts=document.getElementById('verifyOpts');
+  opts.innerHTML=P.opts.map((o,i)=>`
+    <div class="opt" onclick="answerVerify(${i})" id="vo${i}">
+      <span class="bullet">${['А','Б','В'][i]}</span>${o}
+    </div>`).join('');
+  go(2);
+}
+
+function answerVerify(i){
+  if(S.verifyAnswer!==null) return;
+  S.verifyAnswer=i;
+  const P=PERSONS[S.person];
+  S.verifyPassed=i===P.correct;
+  // подсветить
+  document.querySelectorAll('.opt').forEach((_,j)=>{
+    if(j===P.correct) document.getElementById('vo'+j).classList.add('correct');
+    else if(j===i) document.getElementById('vo'+j).classList.add('wrong');
+  });
+  // показать результат
+  const box=document.getElementById('verifyResult');
+  box.style.display='block';
+  if(S.verifyPassed){
+    box.innerHTML=`<div class="result-box ok pop"><div class="ico">✅</div><div class="rt">Правильно!</div><div class="rd">${P.okMsg}</div></div>`;
+  } else {
+    box.innerHTML=`<div class="result-box fail pop"><div class="ico">❌</div><div class="rt">Неверно...</div><div class="rd">${P.wrongMsg[i]||'Не угадал, но всё равно проходи!'}</div></div>`;
+  }
+  setTimeout(()=>{document.getElementById('verifyNext').style.display='flex';},800);
+}
+
+function checkBudget(){
+  const v=document.getElementById('budgetInp').value;
+  S.budget=v;
+  const btn=document.getElementById('budgetNext');
+  btn.style.opacity='1';btn.style.pointerEvents='auto';
+}
+function setBudget(v){
+  document.getElementById('budgetInp').value=v||'';
+  S.budget=v?String(v):'Не знаю';
+  const btn=document.getElementById('budgetNext');
+  btn.style.opacity='1';btn.style.pointerEvents='auto';
+}
+
+// build features
+function buildFeatures(){
+  if(!FEATS_SHUFFLED.length) FEATS_SHUFFLED=shuffle(FEATURES);
+  document.getElementById('featGrid').innerHTML=FEATS_SHUFFLED.map(f=>`
+    <div class="feat-card ${S.features.includes(f.id)?'sel':''}" onclick="toggleFeat('${f.id}',this)" id="fc_${f.id}">
+      <div class="feat-ico">${f.ico}</div>
+      <div class="feat-body"><div class="feat-title">${f.title}</div><div class="feat-desc">${f.desc}</div></div>
+      <div class="feat-chk"><svg viewBox="0 0 12 12"><polyline points="1.5,6 5,9.5 10.5,2.5"/></svg></div>
+    </div>`).join('');
+  updateFeatCount();
+}
+function toggleFeat(id,el){
+  const idx=S.features.indexOf(id);
+  if(idx>=0){S.features.splice(idx,1);el.classList.remove('sel');}
+  else{S.features.push(id);el.classList.add('sel');}
+  updateFeatCount();
+}
+function selectAll(){
+  FEATS_SHUFFLED.forEach(f=>{if(!S.features.includes(f.id))S.features.push(f.id);document.getElementById('fc_'+f.id).classList.add('sel');});
+  updateFeatCount();
+}
+function updateFeatCount(){
+  const n=S.features.length;
+  document.getElementById('featCount').textContent='Выбрано: '+n;
+  const btn=document.getElementById('featNext');
+  btn.style.opacity=n>0?'1':'0.5';
+  btn.style.pointerEvents=n>0?'auto':'none';
+}
+
+function buildDone(){
+  const P=PERSONS[S.person];
+  document.getElementById('doneName').textContent='Спасибо, '+P.name+'!';
+  const feats=S.features.map(id=>FEATS_SHUFFLED.find(f=>f.id===id)||FEATURES.find(f=>f.id===id));
+  const bStr=S.budget&&S.budget!=='0'?(+S.budget||0).toLocaleString('ru')+' ₽/мес':S.budget||'не указан';
+  document.getElementById('resultRows').innerHTML=`
+    <div class="result-row"><div class="k">Участник</div><div class="v">${P.name}</div></div>
+    <div class="result-row"><div class="k">Проверка</div><div class="v">${S.verifyPassed?'✅ Правильно':'❌ Неверно'} — «${P.opts[S.verifyAnswer]}»</div></div>
+    <div class="result-row"><div class="k">Бюджет</div><div class="v">${bStr}</div></div>
+    <div class="result-row"><div class="k">Функции (${feats.length})</div><div class="v"><div class="tag-list">${feats.map(f=>`<span class="tag-f">${f.ico} ${f.title}</span>`).join('')}</div></div></div>`;
+  saveLS();
+}
+
+function getFormatted(){
+  const P=PERSONS[S.person];
+  const feats=S.features.map(id=>{const f=FEATURES.find(f=>f.id===id);return f?f.ico+' '+f.title:'';});
+  const bStr=S.budget&&S.budget!=='0'?(+S.budget||0).toLocaleString('ru')+' ₽/мес':S.budget||'не указан';
+  return `📋 ОПРОС RUC — ${P.name}\n📅 Дата: ${new Date().toLocaleDateString('ru-RU')}\n\n🔐 Секретный вопрос: ${S.verifyPassed?'✅ Правильно':'❌ Неверно'}\n   Выбрал: «${P.opts[S.verifyAnswer]}»\n\n💰 Бюджет на систематизацию: ${bStr}\n\n⭐ Готов платить за (${feats.length} функций):\n${feats.map(f=>'  ✓ '+f).join('\n')}`;
+}
+
+const SURVEY_PHONE = '+79193831950';
+
+async function sendResults(){
+  const P=PERSONS[S.person];
+  const feats=S.features.map(id=>FEATS_SHUFFLED.find(f=>f.id===id)||FEATURES.find(f=>f.id===id));
+  const bStr=S.budget&&S.budget!=='0'?(+S.budget||0).toLocaleString('ru')+' ₽/мес':S.budget||'не указан';
+  const body=`ОПРОС: ${P.name}
+Дата: ${new Date().toLocaleDateString('ru-RU')}
+
+Секретный вопрос: ${S.verifyPassed?'Правильно':'Неправильно'} — «${P.opts[S.verifyAnswer]}»
+Бюджет на систематизацию: ${bStr}
+
+Готов платить за (${feats.length} функций):
+${feats.map(f=>f?'- '+f.ico+' '+f.title:'').filter(Boolean).join('\n')}`;
+  const subject=`Опрос: ${P.name} · ${new Date().toLocaleDateString('ru-RU')}`;
+  const smsText=`RUC опрос — ${P.name}: бюджет ${bStr}, функций ${feats.length}: ${feats.map(f=>f?f.title:'').filter(Boolean).join(', ')}`;
+
+  const btn=document.querySelector('#s-done .btn-primary');
+  const origHTML=btn.innerHTML;
+  btn.disabled=true;
+  btn.textContent='Отправляю...';
+
+  // 1. Отправка на почту через Web3Forms
+  let emailOk=false;
+  try{
+    const res=await fetch('https://api.web3forms.com/submit',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({
+        access_key:'ce62e9e7-ecc3-4b80-82af-f5cbed815432',
+        subject: subject,
+        message: body,
+        from_name: 'RUC Опрос — '+P.name,
+        replyto: SURVEY_EMAIL
+      })
+    });
+    const data=await res.json();
+    if(data.success) emailOk=true;
+  } catch(e){ emailOk=false; }
+
+  // 2. Дубль — SMS (открывается автоматически)
+  setTimeout(()=>{
+    window.location.href='sms:'+SURVEY_PHONE+'&body='+encodeURIComponent(smsText);
+  }, 400);
+
+  btn.textContent='✅ Готово!';
+  if(emailOk){
+    showToast('Почта отправлена + открываю SMS');
+  } else {
+    showToast('Почта не дошла — отправьте SMS');
+  }
+}
+function saveLS(){try{localStorage.setItem('ruc_survey_'+S.person,JSON.stringify(S));}catch(e){}}
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+const SCREEN_IDS=['s-intro','s-select','s-verify','s-budget','s-features','s-done'];
+function go(n){
+  const prev=document.getElementById(SCREEN_IDS[curScreen]);
+  const next=document.getElementById(SCREEN_IDS[n]);
+  prev.classList.remove('active');prev.classList.add('hidden-left');
+  next.classList.remove('hidden-right','hidden-left');next.classList.add('active');
+  curScreen=n;
+  // progress
+  document.querySelectorAll('.prog-step').forEach((el,i)=>{
+    el.classList.remove('done','active');
+    if(i<curScreen-1) el.classList.add('done');
+    else if(i===curScreen-1) el.classList.add('active');
+  });
+  // top label
+  const labels=['Секретный опрос','Выбор участника','Вопрос №1','Вопрос №2','Вопрос №3','Готово'];
+  document.getElementById('topLabel').textContent=labels[n]||'';
+  // prep
+  if(n===4) buildFeatures();
+  if(n===5) buildDone();
+}
+</script>
+</body>
+</html>
